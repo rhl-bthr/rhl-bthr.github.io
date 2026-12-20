@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Inspector Switch</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Start Game Screen -->
+  <div id="start-screen" class="start-screen">
+    <div class="start-card">
+      <div class="start-top-row">
+        <span class="start-top-spacer" aria-hidden="true"></span>
+        <div class="start-detective-badge" id="start-detective-icon" aria-hidden="true"></div>
+        <button type="button" class="pill-btn start-sound-btn" id="btn-start-sound" title="Toggle music &amp; sound [M]">Sound</button>
+      </div>
+
+      <h1 class="start-title">Inspector Switch</h1>
+
+      <div class="start-story">
+        <p>
+          You are <strong>Inspector Switch</strong>, whose mission is to find and fix faulty devices in the large hyperscaler datacenter, <strong>Poodle</strong>. With thousands of devices connected in a complex mesh, it can easily become a nightmare to identify which component is faulty, despite advanced fault localization tools in your arsenal.
+        </p>
+        <p>
+          In such situations, you can resort to making manual invasive actions on the network, but keep in mind that they can be time-consuming and cause disruptions, both of which can make you lose your job.
+        </p>
+        <p>
+          In order to save yourself from being replaced by an AI, you can try the new booster pack: <strong>FIVES</strong>. FIVES is a fault localization framework that intelligently picks operations to localize the fault, quickly and with low disruption. Good luck — <em>May the fault not be with you!</em>
+        </p>
+      </div>
+
+      <div class="start-btns">
+        <button type="button" class="start-btn primary" id="btn-start-play">Start Game</button>
+        <a class="start-btn secondary" id="btn-start-thesis" href="https://rahulbothra.com/projects/fives/thesis.pdf" target="_blank" rel="noopener noreferrer">FIVES Thesis</a>
+      </div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="badge-hat" id="brand-icon" aria-hidden="true"></div>
+      <div class="brand-title">Inspector Switch</div>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" class="pill-btn" id="btn-sound" title="Toggle Sherlock music &amp; sound effects [M]">Sound</button>
+      <button type="button" class="pill-btn" id="btn-peek" title="Show or hide the faulty switch">Peek</button>
+      <a class="pill-btn" id="btn-top-thesis" href="https://rahulbothra.com/projects/fives/thesis.pdf" target="_blank" rel="noopener noreferrer" title="Read the FIVES MS Thesis (PDF)">FIVES Thesis</a>
+
+      <div class="split-btn-wrap" id="config-wrap">
+        <button type="button" class="split-main" id="btn-new" title="Start a new case [N]">New Case</button>
+        <button type="button" class="split-arrow" id="btn-cfg-toggle" aria-label="Configure new case" title="Configure network &amp; fault">▾</button>
+
+        <div class="cfg-menu hidden" id="cfg-menu">
+          <div class="cfg-title">New Case Options</div>
+          <label class="cfg-row">
+            <span>Network</span>
+            <select id="topology"></select>
+          </label>
+          <label class="cfg-row">
+            <span>Fault</span>
+            <select id="failure_mode"></select>
+          </label>
+          <label class="cfg-check">
+            <input type="checkbox" id="chk-traceroute">
+            <span>Path-aware pings</span>
+          </label>
+          <div class="cfg-actions">
+            <button type="button" class="pill-btn primary" id="btn-cfg-apply">Start</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="hud">
+    <div class="hud-card">
+      <div class="hud-k">ACTIONS</div>
+      <div class="hud-val-row">
+        <span class="hud-v" id="h-moves">0</span>
+        <span class="hud-rej hidden" id="h-rej"></span>
+      </div>
+    </div>
+    <div class="hud-card" id="hud-slo-card">
+      <div class="hud-k">SLO TIMER</div>
+      <div class="hud-v" id="h-time">2:30</div>
+    </div>
+    <div class="hud-card">
+      <div class="hud-k">IMPACT</div>
+      <div class="hud-v" id="h-impact">None</div>
+    </div>
+    <div class="hud-card">
+      <div class="hud-k">SUSPECTS</div>
+      <div class="hud-v"><span id="h-eq">–</span><span class="hud-muted" id="h-pool"> / –</span></div>
+    </div>
+  </section>
+
+  <main class="stage">
+    <!-- Left: 2D Network Room -->
+    <section class="room-card" id="room-wrap">
+      <canvas id="world"></canvas>
+
+      <!-- Armed Action Card Banner -->
+      <div id="armed-banner" class="top-pill armed-pill hidden">
+        <span id="armed-text">Click a highlighted target</span>
+        <button type="button" id="armed-cancel" class="mini-close">Cancel <kbd>Esc</kbd></button>
+      </div>
+
+      <!-- Roomy Switch / Link Action Card -->
+      <div id="action-popover" class="popover hidden">
+        <div class="pop-head">
+          <div class="pop-title-group">
+            <span id="pop-title">Switch</span>
+            <span id="pop-status-pill" class="status-pill"></span>
+          </div>
+          <button type="button" class="pop-close" id="pop-close" aria-label="Close">✕</button>
+        </div>
+        <div id="pop-list" class="pop-list"></div>
+      </div>
+
+      <!-- Action Pack Card Deck Modal -->
+      <div id="deck-overlay" class="deck-overlay hidden">
+        <div class="deck-sheet" id="deck-sheet">
+          <div class="deck-head">
+            <span class="deck-title">Action Pack</span>
+            <button type="button" class="pop-close" id="deck-close" aria-label="Close cards">✕</button>
+          </div>
+
+          <div class="deck-section-lbl">INFERENCE MODE <span class="deck-sub">how clues narrow down suspects</span></div>
+          <div class="card-grid lens-grid" id="lens-cards"></div>
+
+          <div class="deck-section-lbl">MICRO-ACTIONS <span class="deck-sub">pick a card, then click a switch or link</span></div>
+          <div class="card-grid action-grid" id="action-cards"></div>
+        </div>
+      </div>
+
+      <!-- SLO Violated / Fired Modal -->
+      <div id="slo-fired-overlay" class="fired-overlay hidden">
+        <div class="fired-card">
+          <div class="fired-badge" id="fired-icon"></div>
+          <div class="fired-title">SLO violated. You are fired!</div>
+          <div class="fired-sub" id="fired-sub"></div>
+          <button type="button" class="start-btn primary" id="btn-fired-retry">Try Another Case</button>
+        </div>
+      </div>
+
+      <!-- Single Clean Actions Button on the Room -->
+      <div class="room-dock">
+        <button type="button" class="dock-btn main-act-btn" id="btn-actions">Actions <kbd>Space</kbd></button>
+      </div>
+    </section>
+
+    <!-- Right: Suspect Grid + FIVES Hint / Solve Controls -->
+    <aside class="side-col">
+      <section class="board-card">
+        <div class="card-bar">
+          <div class="card-title">SUSPECT GRID</div>
+          <div class="tile-legend">
+            <span><i class="swatch amber"></i>suspect</span>
+            <span><i class="swatch grey"></i>out</span>
+            <span><i class="swatch green"></i>fault</span>
+            <span><i class="swatch red"></i>wrong</span>
+          </div>
+        </div>
+
+        <!-- FIVES Planner & Action Ranking Card -->
+        <div id="fives-banner" class="fives-box-hint hidden">
+          <div class="fives-top-bar">
+            <div class="fives-head-left">
+              <span id="fives-head-ico" class="fives-head-ico"></span>
+              <span id="fives-head-title" class="fives-head-title">FIVES Planner</span>
+              <span id="fives-phase-pill" class="fives-phase-pill hidden"></span>
+            </div>
+            <button type="button" class="fives-view-toggle" id="btn-fives-view" title="Switch between best per action type and all candidate actions">All</button>
+          </div>
+
+          <div id="fives-intuition" class="fives-intuition"></div>
+          <div id="fives-outcome-note" class="fives-outcome-note hidden"></div>
+
+          <div class="fives-table-wrap" id="fives-table-wrap">
+            <div class="fives-tbl-head">
+              <span>#</span>
+              <span>Action</span>
+              <span title="Estimated execution + observation time">Time</span>
+              <span title="Estimated live traffic disruption">Impact</span>
+              <span title="Information gain per unit of time &amp; disruption">Eff.</span>
+            </div>
+            <div id="fives-rank-rows" class="fives-rank-rows"></div>
+          </div>
+
+          <div id="fives-progress-track" class="fives-progress-track hidden">
+            <div id="fives-progress-fill" class="fives-progress-fill"></div>
+          </div>
+
+          <div class="fives-hint-controls">
+            <label class="hint-slider" title="Prefer faster time vs gentler impact">
+              <span>Fast</span>
+              <input type="range" id="lambda" min="0" max="1" step="0.1" value="0.5">
+              <span>Gentle</span>
+            </label>
+            <button type="button" class="hint-apply-btn" id="btn-fives-step">Apply #1</button>
+          </div>
+        </div>
+
+        <div class="wordle-scroll" id="wordle-scroll">
+          <div id="wordle-header" class="wordle-header"></div>
+          <div id="wordle-rows" class="wordle-rows"></div>
+        </div>
+
+        <div id="end-card" class="end-card hidden">
+          <div class="end-headline" id="end-headline">Mystery Solved!</div>
+          <div class="end-compare" id="end-compare"></div>
+          <div class="end-btns">
+            <a class="pill-btn" id="btn-end-thesis" href="https://rahulbothra.com/projects/fives/thesis.pdf" target="_blank" rel="noopener noreferrer">FIVES Thesis</a>
+            <button type="button" class="pill-btn primary" id="btn-again">Next Case</button>
+          </div>
+        </div>
+
+        <!-- FIVES Hint & Solve Footer inside Suspect Grid Card -->
+        <div class="grid-footer">
+          <button type="button" class="fives-foot-btn hint-btn" id="btn-fives-hint">FIVES Hint <kbd>F</kbd></button>
+          <button type="button" class="fives-foot-btn solve-btn" id="btn-fives-solve">Solve with FIVES</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <div id="yt-bgm-wrap" aria-hidden="true"><div id="yt-bgm-player"></div></div>
+  <div id="toast" class="toast"></div>
+  <script src="sprites.js"></script>
+  <script src="audio.js"></script>
+  <script src="topologies.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
